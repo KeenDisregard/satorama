@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import Earth from './components/earth.js';
-import Satellite from './components/satellite.js';
 import SatelliteManager from './components/satellite-manager.js';
 import GroundStation from './components/ground-station.js';
 import LineOfSight from './components/line-of-sight.js';
@@ -105,15 +104,12 @@ class App {
     // Create renderer with advanced settings
     this.renderer = new THREE.WebGLRenderer({
       antialias: true,
-      precision: 'highp' // Use high precision for better floating point accuracy
+      precision: 'highp', // Use high precision for better floating point accuracy
+      logarithmicDepthBuffer: true
     });
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.setPixelRatio(window.devicePixelRatio);
-    this.renderer.logarithmicDepthBuffer = true;
     this.renderer.sortObjects = true; // Ensure proper object rendering order
-
-    // Set up advanced depth material properties
-    this.renderer.capabilities.logarithmicDepthBuffer = true;
     this.renderer.autoClear = false; // We'll handle clearing manually
 
     document.body.appendChild(this.renderer.domElement);
@@ -220,12 +216,50 @@ class App {
     this.updateInfoPanel();
   }
 
+  /**
+   * Compute basic orbital parameters from a parsed satrec.
+   * Returns null if the satrec is invalid or has non-positive mean motion.
+   * @private
+   */
+  _buildOrbitParams(satrec) {
+    if (!satrec || satrec.error || !Number.isFinite(satrec.no) || satrec.no <= 0) {
+      return null;
+    }
+    const mm = satrec.no; // mean motion (rad/min)
+    const period = (2 * Math.PI) / mm;
+    const mmRadPerSec = mm / 60;
+    const mu = 398600.4418;
+    const a = Math.pow(mu / (mmRadPerSec * mmRadPerSec), 1 / 3);
+    const altitude = a - 6378.137;
+    return {
+      period,
+      inclination: satrec.inclo * 180 / Math.PI,
+      eccentricity: satrec.ecco,
+      altitude
+    };
+  }
+
   generateSatellites(count) {
+    // Switching to synthetic density replaces constellation presets
+    this.loadedConstellations.clear();
+    document.querySelectorAll('#preset-buttons .preset-btn').forEach(btn => {
+      btn.classList.remove('active');
+    });
+
     // Clear existing satellites from manager
     if (this.satelliteManager) {
       this.satelliteManager.clear();
     }
     this.satellites = [];
+
+    if (count <= 0) {
+      const countEl = document.getElementById('satellite-count');
+      if (countEl) countEl.textContent = '0';
+      if (this.sgp4Worker) {
+        this.sgp4Worker.postMessage({ type: 'stop' });
+      }
+      return;
+    }
 
     // Generate new synthetic TLE data
     const tleData = generateTLE(count);
@@ -239,21 +273,8 @@ class App {
       try {
         // Parse TLE to get satrec for orbit calculations
         const satrec = satellite.twoline2satrec(tleData[i].tle1, tleData[i].tle2);
-
-        // Calculate orbital parameters
-        const mm = satrec.no; // mean motion (rad/min)
-        const period = (2 * Math.PI) / mm;
-        const mmRadPerSec = mm / 60;
-        const mu = 398600.4418;
-        const a = Math.pow(mu / (mmRadPerSec * mmRadPerSec), 1 / 3);
-        const altitude = a - 6378.137;
-
-        const orbitParams = {
-          period: period,
-          inclination: satrec.inclo * 180 / Math.PI,
-          eccentricity: satrec.ecco,
-          altitude: altitude
-        };
+        const orbitParams = this._buildOrbitParams(satrec);
+        if (!orbitParams) continue;
 
         const sat = this.satelliteManager.addSatellite(tleData[i], i, satrec, orbitParams);
         this.satellites.push(sat);
@@ -407,20 +428,8 @@ class App {
     for (let i = 0; i < allTleData.length; i++) {
       try {
         const satrec = satellite.twoline2satrec(allTleData[i].tle1, allTleData[i].tle2);
-
-        const mm = satrec.no;
-        const period = (2 * Math.PI) / mm;
-        const mmRadPerSec = mm / 60;
-        const mu = 398600.4418;
-        const a = Math.pow(mu / (mmRadPerSec * mmRadPerSec), 1 / 3);
-        const altitude = a - 6378.137;
-
-        const orbitParams = {
-          period: period,
-          inclination: satrec.inclo * 180 / Math.PI,
-          eccentricity: satrec.ecco,
-          altitude: altitude
-        };
+        const orbitParams = this._buildOrbitParams(satrec);
+        if (!orbitParams) continue;
 
         const sat = this.satelliteManager.addSatellite(allTleData[i], i, satrec, orbitParams);
         // Store constellation ID on the satellite object for filtering
@@ -957,6 +966,10 @@ class App {
         html += `<span class="spec-label">Visible Sats</span><span class="spec-value">${visibleCount}</span>`;
         html += `</div>`;
 
+        // Clear satellite-only visualizations when switching to a ground station
+        this.satelliteTrail.clearTrail();
+        this.groundTrack.clearTrack();
+
         // Hide satellite-specific controls for ground stations
         selectedObjectControls.style.display = 'none';
       }
@@ -1234,11 +1247,8 @@ class App {
     // Set as selected object
     this.selectedObject = object.object;
 
-    // Update info panel
+    // Update info panel (sets follow-controls display to flex)
     this.updateSelectedInfo();
-
-    // Show follow controls
-    document.getElementById('follow-controls').style.display = 'block';
 
     // Return the selected object for further operations
     return this.selectedObject;
@@ -1313,21 +1323,15 @@ class App {
 
       // Parse TLE to get satrec for orbit calculations
       const satrec = satellite.twoline2satrec(tle1, tle2);
+      const orbitParams = this._buildOrbitParams(satrec);
+      if (!orbitParams) {
+        return { success: false, message: 'Invalid TLE orbital parameters' };
+      }
 
-      // Calculate orbital parameters (same logic as generateSatellites)
-      const mm = satrec.no; // mean motion (rad/min)
-      const period = (2 * Math.PI) / mm;
-      const mmRadPerSec = mm / 60;
-      const mu = 398600.4418;
-      const a = Math.pow(mu / (mmRadPerSec * mmRadPerSec), 1 / 3);
-      const altitude = a - 6378.137;
-
-      const orbitParams = {
-        period: period,
-        inclination: satrec.inclo * 180 / Math.PI,
-        eccentricity: satrec.ecco,
-        altitude: altitude
-      };
+      // Ensure InstancedMesh is initialized if starting from zero satellites
+      if (this.satelliteManager && !this.satelliteManager.instancedMesh) {
+        this.satelliteManager.initialize(1);
+      }
 
       // Get the next available index
       const workerIndex = this.satellites.length;
@@ -1338,16 +1342,19 @@ class App {
       // Add to satellites array
       this.satellites.push(sat);
 
-      // Update the SGP4 worker with the new satellite
-      if (this.sgp4Worker) {
+      // Update or initialize the SGP4 worker with the new satellite
+      if (this.sgp4Worker && workerIndex > 0) {
         this.sgp4Worker.postMessage({
           type: 'addSatellite',
           data: { satellite: tleData, index: workerIndex }
         });
+      } else {
+        this.initSGP4Worker([tleData]);
       }
 
       // Update UI count
-      document.getElementById('satellite-count').textContent = this.satellites.length;
+      const countEl = document.getElementById('satellite-count');
+      if (countEl) countEl.textContent = this.satellites.length;
 
       return {
         success: true,

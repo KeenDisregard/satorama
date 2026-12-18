@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Resolved 5 moderate security vulnerabilities in esbuild/vite dependencies
 
 ### Removed
-- Moved `OUTSTANDING.md` to internal working docs (no longer tracked in repo)
+- Removed internal planning notes from tracked repository files
 
 ## [1.2.1] - 2025-12-13
 ### Added
@@ -45,7 +45,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Synthetic density slider now resets to 0 when loading a preset
 
 ### Removed
-- Deleted obsolete `semver_prompt.md` (superseded by `/release` workflow)
+- Deleted obsolete `semver_prompt.md` release helper
 
 ## [1.1.0] - 2025-12-12
 ### Added

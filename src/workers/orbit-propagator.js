@@ -172,6 +172,12 @@ function addSatellite(tleData, expectedIndex) {
     index: idx,
     name: tleData.name
   });
+
+  // Push immediate position update and ensure physics loop is running
+  sendPositionUpdate();
+  if (!physicsTimer && !isPaused) {
+    startPhysics();
+  }
 }
 
 /**

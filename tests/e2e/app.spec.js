@@ -22,8 +22,10 @@ test.describe('Satorama E2E Tests', () => {
         });
 
         test('FPS counter shows a number', async ({ page }) => {
-            const fpsText = await page.locator('#fps').textContent();
-            expect(parseInt(fpsText, 10)).toBeGreaterThan(0);
+            await expect.poll(async () => {
+                const fpsText = await page.locator('#fps').textContent();
+                return parseInt(fpsText || '0', 10);
+            }, { timeout: 5000 }).toBeGreaterThan(0);
         });
 
         test('control panels are visible', async ({ page }) => {

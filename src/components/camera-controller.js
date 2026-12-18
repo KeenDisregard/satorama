@@ -79,7 +79,8 @@ class CameraController {
     this.controls.enabled = false;
 
     // Set target position at appropriate distance based on object type
-    const distance = object instanceof Satellite ? 2000 : 1000;
+    const isSatellite = object instanceof Satellite || Boolean(object.tleData);
+    const distance = isSatellite ? 2000 : 1000;
     this.camera.position.copy(position).add(new THREE.Vector3(distance, distance, distance));
 
     // Point camera at object

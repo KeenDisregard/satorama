@@ -125,11 +125,11 @@ class GroundStation {
   }
   
   toggleVisibility(visible) {
-    // Toggle ground station visibility
+    // Toggle ground station visibility without forcing optional cones visible
     this.visible = visible;
     this.mesh.visible = visible;
-    if (this.cone) {
-      this.cone.visible = visible;
+    if (this.cone && !visible) {
+      this.cone.visible = false;
     }
   }
   

@@ -54,7 +54,28 @@ temp/
 .cache/
 .parcel-cache/
 .vite/
-working_design_ref/
-working_design_ref.md
 
 # Internal Working Documentation
+internal-working-docs/
+
+# Backend (private development)
+backend/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+ENV/
+env/
+.eggs/
+*.egg-info/
+*.egg
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.pyo
+*.pyd

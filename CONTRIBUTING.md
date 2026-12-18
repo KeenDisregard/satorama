@@ -8,8 +8,8 @@ Thank you for your interest in contributing! Whether you're fixing a bug, adding
 
 ### Prerequisites
 
-- Node.js 14+
-- npm 6+
+- Node.js 20+
+- npm 9+
 - Git
 
 ### Setup
@@ -28,7 +28,7 @@ Thank you for your interest in contributing! Whether you're fixing a bug, adding
    ```bash
    npm run dev
    ```
-5. Open `http://localhost:3000` to verify everything works
+5. Open `http://localhost:3000/satorama/` to verify everything works
 
 ---
 
@@ -160,7 +160,7 @@ src/
 └── styles.css     # UI styling
 
 tests/             # Unit tests (mirror src/ structure)
-assets/textures/   # Static image files
+public/assets/textures/   # Static Earth texture assets
 ```
 
 ---
@@ -179,7 +179,7 @@ Use GitHub Issues with the provided templates. Include:
 
 ## 💡 Feature Requests
 
-We welcome ideas! Check the [OUTSTANDING.md](OUTSTANDING.md) first to see if it's already planned, then open an issue using the Feature Request template.
+We welcome ideas! Check existing GitHub issues first to see if it's already planned, then open an issue using the Feature Request template.
 
 ---
 
