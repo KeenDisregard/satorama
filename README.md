@@ -16,7 +16,7 @@
 ## Key Engineering Highlights
 
 - **Tiered Off-Thread Propagation** — Background Web Worker (`src/workers/orbit-propagator.js`) runs fast two-body Keplerian mechanics (`src/workers/keplerian-propagator.js`) across bulk constellations while reserving full SGP4/SDP4 perturbations (`satellite.js`) for the actively selected target.
-- **GPU-Instanced Rendering** — `SatelliteManager` (`src/components/satellite-manager.js`) and `LineOfSight` (`src/components/line-of-sight.js`) consolidate satellite and visibility-ray meshes into single `THREE.InstancedMesh` draw calls, supporting bundled CelesTrak catalogs (10,365 real satellites including 9,363 Starlink) and up to 50,000 synthetic satellites via the density slider.
+- **GPU-Instanced Rendering** — `SatelliteManager` (`src/components/satellite-manager.js`) and `LineOfSight` (`src/components/line-of-sight.js`) consolidate satellite and visibility-ray meshes into single `THREE.InstancedMesh` draw calls, supporting bundled CelesTrak catalogs (11,554 real satellites including 10,549 Starlink) and up to 50,000 synthetic satellites via the density slider.
 - **Velocity Extrapolation & Double-Buffered Transfers** — Worker updates transfer `Float32Array` position/velocity buffers across threads; the render loop linearly extrapolates positions between physics ticks (`pos + vel * dtSim`) with adaptive worker tick intervals (10 Hz at 1x up to 60 Hz at high time warp).
 - **Inertial TEME Frame + Sidereal Earth Rotation** — Satellites remain in the TEME inertial reference frame (axis-mapped to Three.js Y-up) while Earth and ground stations rotate underneath using IAU Greenwich Mean Sidereal Time (GMST).
 - **On-Demand Orbital Analytics** — Clicking any object displays orbital period, altitude, inclination, eccentricity, and TLE epoch age, plus toggleable full-period orbit paths, fading trajectory trails, adaptive velocity-sampled ground tracks (`src/components/ground-track.js`), and ground-station line-of-sight checks.
@@ -114,6 +114,22 @@ The Vitest suite verifies Keplerian orbital element extraction and energy conser
 
 ---
 
+## Model Scope, Limitations & Error Bounds
+
+Satorama is designed for **real-time browser 3D visualization and orbital-mechanics exploration**—not operational conjunction assessment (CA/CDM screening), debris avoidance, or spacecraft commanding.
+
+| Aspect | Implementation in Satorama | Practical Error / Scope Bound |
+| :--- | :--- | :--- |
+| **Bulk Propagation** | Closed-form two-body Keplerian (`src/workers/keplerian-propagator.js`, `μ = 398600.4418 km³/s²`) | Omits `J2`–`J4` perturbations, drag (`B*`), and third-body gravity (`~1–10 km/day` LEO drift; `< 1 km/day` MEO/GEO/HEO); selecting a satellite switches to SGP4 and can show a slight position snap |
+| **Selected Target Propagation** | SGP4 / SDP4 via `satellite.js` (`src/workers/orbit-propagator.js`) | `~1 km` accuracy near TLE epoch, degrading `~1–3+ km/day` in LEO; does not model impulsive burns or unannounced maneuvers |
+| **Frame & Time Scale** | TEME mapped to Three.js Y-up (`(x, z, -y)`), IAU 1982 GMST from UTC (`src/components/earth.js`) | Uses `UTC` instead of `UT1` (`<= 0.9 s` / `~0.42 km` equatorial offset), omits `TT` leap-second offsets, precession/nutation, and polar motion |
+| **Earth & LOS Geometry** | Spherical globe `R = 6371 km` (`src/utils.js`, `src/components/ground-station.js`), `0.98 * R` ray clearance | Ignores WGS-84 flattening (`~21.4 km`), operational elevation masks (`>= 5°–10°`), atmospheric refraction, and terrain occlusion |
+| **Interpolation & Scale** | Linear chord extrapolation (`pos + vel * dtSim`), `Float32Array` buffers, weekly CelesTrak JSON snapshot | `~0.3 km` chord sag at `1000x` LEO steps; `Float32` meter-scale quantization at GEO; static catalog ages up to 7 days between Sunday GitHub Actions refreshes |
+
+See [docs/LIMITATIONS_AND_ERROR_BOUNDS.md](docs/LIMITATIONS_AND_ERROR_BOUNDS.md) for the full code-grounded specification, constants, and sampling bounds.
+
+---
+
 ## Project Structure
 
 ```text
@@ -147,7 +163,9 @@ The Vitest suite verifies Keplerian orbital element extraction and energy conser
 │   ├── styles.css                # Retro-industrial HUD stylesheet
 │   └── utils.js                  # Coordinate transforms, LOS math, orbit colors
 ├── tests/                        # Vitest unit/domain specs and Playwright E2E tests
-├── docs/images/                  # Application screenshots
+├── docs/
+│   ├── images/                   # Application screenshots
+│   └── LIMITATIONS_AND_ERROR_BOUNDS.md
 └── index.html                    # Application shell
 ```
 
